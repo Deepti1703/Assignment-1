@@ -1,0 +1,264 @@
+{
+  "name": "Lead Sniper FastAPI",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "triggerTimes": {
+          "item": [
+            {
+              "hour": "*",
+              "minute": "*/5",
+              "weekDay": "*"
+            }
+          ]
+        }
+      },
+      "name": "Cron",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [250, 150]
+    },
+    {
+      "parameters": {
+        "requestMethod": "GET",
+        "url": "=https://api.github.com/repos/tiangolo/fastapi/stargazers?per_page=100",
+        "options": {
+          "headers": {
+            "item": [
+              {
+                "name": "Accept",
+                "value": "application/vnd.github.v3.star+json"
+              },
+              {
+                "name": "User-Agent",
+                "value": "n8n-lead-sniper-fastapi"
+              }
+            ]
+          }
+        },
+        "authentication": "headerAuth",
+        "headerAuth": {
+          "name": "Authorization",
+          "value": "=Bearer {{$credentials.githubApi.token}}"
+        },
+        "responseFormat": "json",
+        "jsonParameters": true
+      },
+      "name": "Get Stargazers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [500, 150]
+    },
+    {
+      "parameters": {
+        "mode": "keepKeyMatches",
+        "value": "={{$json.user ? $json.user.id : $json.id}}",
+        "key": "processedStarIds",
+        "set": "=true"
+      },
+      "name": "Deduplicate Stars",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [750, 150]
+    },
+    {
+      "parameters": {
+        "batchSize": 1
+      },
+      "name": "Split In Batches",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 1,
+      "position": [1000, 150]
+    },
+    {
+      "parameters": {
+        "functionCode": "const star = $json;\nconst login = star.user ? star.user.login : star.login;\nreturn [{ json: { username: login, starred_at: star.starred_at || star.starred_at, starId: star.user ? star.user.id : star.id } }];"
+      },
+      "name": "Extract Username",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1250, 150]
+    },
+    {
+      "parameters": {
+        "requestMethod": "GET",
+        "url": "=https://api.github.com/users/{{$json.username}}",
+        "options": {
+          "headers": {
+            "item": [
+              {
+                "name": "Accept",
+                "value": "application/vnd.github.v3+json"
+              },
+              {
+                "name": "User-Agent",
+                "value": "n8n-lead-sniper-fastapi"
+              }
+            ]
+          }
+        },
+        "authentication": "headerAuth",
+        "headerAuth": {
+          "name": "Authorization",
+          "value": "=Bearer {{$credentials.githubApi.token}}"
+        },
+        "responseFormat": "json",
+        "jsonParameters": true
+      },
+      "name": "Get User Profile",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [1500, 150]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [],
+          "number": [
+            {
+              "value1": "={{$json.followers}}",
+              "operation": "greaterThan",
+              "value2": 100
+            },
+            {
+              "value1": "={{$json.public_repos}}",
+              "operation": "greaterThan",
+              "value2": 50
+            }
+          ]
+        }
+      },
+      "name": "High Value Filter",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [1750, 150]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o-mini",
+        "requestBody": "=Write a one sentence outbound sales pitch about why we should reach out to this GitHub user.\nName: {{$json.name}}\nCompany: {{$json.company}}\nBio: {{$json.bio}}\nFollowers: {{$json.followers}}\nPublic repos: {{$json.public_repos}}\nReturn exactly one sentence.",
+        "options": {
+          "max_tokens": 120
+        }
+      },
+      "name": "AI Sales Pitch",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [2000, 150]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "channel": "#your-channel",
+        "text": "=**Lead Sniper FastAPI Alert**\n*Name:* {{$json.name || $json.login}}\n*Company:* {{$json.company || 'N/A'}}\n*Bio:* {{$json.bio || 'N/A'}}\n*Followers:* {{$json.followers}}\n*Public repos:* {{$json.public_repos}}\n*Pitch:* {{$json.choices[0].text || $json.text}}",
+        "options": {
+          "attachments": []
+        }
+      },
+      "name": "Slack Notify",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 1,
+      "position": [2250, 150]
+    }
+  ],
+  "connections": {
+    "Cron": {
+      "main": [
+        [
+          {
+            "node": "Get Stargazers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Stargazers": {
+      "main": [
+        [
+          {
+            "node": "Deduplicate Stars",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deduplicate Stars": {
+      "main": [
+        [
+          {
+            "node": "Split In Batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ],
+      "main2": [
+        []
+      ]
+    },
+    "Split In Batches": {
+      "main": [
+        [
+          {
+            "node": "Extract Username",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Username": {
+      "main": [
+        [
+          {
+            "node": "Get User Profile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get User Profile": {
+      "main": [
+        [
+          {
+            "node": "High Value Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "High Value Filter": {
+      "main": [
+        [
+          {
+            "node": "AI Sales Pitch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ],
+      "main2": [
+        []
+      ]
+    },
+    "AI Sales Pitch": {
+      "main": [
+        [
+          {
+            "node": "Slack Notify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {},
+  "id": "2"
+}

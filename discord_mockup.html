@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Discord Mockup</title>
+    <style>
+        body {
+            background-color: #313338;
+            color: #dbdee1;
+            font-family: 'gg sans', 'Noto Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+        .message-container {
+            display: flex;
+            max-width: 600px;
+            width: 100%;
+            background-color: #2b2d31;
+            padding: 16px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .avatar {
+            width: 40px;
+            height: 40px;
+            background-color: #5865F2;
+            border-radius: 50%;
+            margin-right: 16px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            color: white;
+            flex-shrink: 0;
+            overflow: hidden;
+        }
+        .avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+        .content {
+            display: flex;
+            flex-direction: column;
+        }
+        .header {
+            display: flex;
+            align-items:baseline;
+            margin-bottom: 4px;
+        }
+        .username {
+            font-weight: 600;
+            font-size: 16px;
+            color: #f2f3f5;
+            margin-right: 8px;
+        }
+        .time {
+            font-size: 12px;
+            color: #949ba4;
+        }
+        .embed {
+            margin-top: 8px;
+            border-left: 4px solid #5865F2;
+            background-color: #2b2d31;
+            border-radius: 4px;
+            padding: 12px 16px;
+            background: #1e1f22;
+        }
+        .embed-title {
+            font-weight: 700;
+            color: #f2f3f5;
+            margin-bottom: 8px;
+        }
+        .embed-desc {
+            font-size: 14px;
+            line-height: 1.5;
+            color: #dbdee1;
+        }
+        .stats {
+            margin-top: 8px;
+            font-weight: bold;
+            color: #00a8fc;
+        }
+    </style>
+</head>
+<body>
+    <div class="message-container">
+        <div class="avatar">
+            <svg viewBox="0 0 24 24" fill="white" width="24" height="24">
+                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z"/>
+            </svg>
+        </div>
+        <div class="content">
+            <div class="header">
+                <span class="username">LeadSniper Bot</span>
+                <span class="time">Today at 10:14 AM</span>
+            </div>
+            <div class="message-text">🚀 **High-Value Lead Alert!** 🚀</div>
+            <div class="embed">
+                <div class="embed-title">Target: monalisa octocat</div>
+                <div class="embed-desc">
+                    <strong>📛 Name:</strong> monalisa octocat<br>
+                    <strong>🏢 Company:</strong> GitHub<br>
+                    <strong>📝 Bio:</strong> Design and build all the things. Interested in Open Source and AI.<br>
+                    <div class="stats">📈 Stats: 120 Followers | 52 Repos</div>
+                    <br>
+                    <strong>💡 AI Pitch:</strong> Since Monalisa focuses on building open-source AI tools at GitHub, she would be an incredibly high-leverage power user for our automated workflow capabilities.
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        // Slightly delay to ensure font loads
+        setTimeout(() => {}, 500);
+    </script>
+</body>
+</html>

@@ -1,0 +1,283 @@
+{
+    "name": "Lead Sniper - Advanced Polling & DB",
+    "nodes": [
+        {
+            "parameters": {
+                "rule": {
+                    "interval": [
+                        {
+                            "field": "minutes",
+                            "minutesInterval": 15
+                        }
+                    ]
+                }
+            },
+            "name": "Schedule Trigger",
+            "type": "n8n-nodes-base.scheduleTrigger",
+            "typeVersion": 1,
+            "position": [
+                0,
+                0
+            ]
+        },
+        {
+            "parameters": {
+                "url": "https://api.github.com/repos/n8n-io/n8n/stargazers",
+                "sendQuery": true,
+                "queryParameters": {
+                    "parameters": [
+                        {
+                            "name": "per_page",
+                            "value": "100"
+                        }
+                    ]
+                },
+                "authentication": "genericCredentialType",
+                "genericAuthType": "httpHeaderAuth",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        {
+                            "name": "Accept",
+                            "value": "application/vnd.github.v3.star+json"
+                        },
+                        {
+                            "name": "User-Agent",
+                            "value": "n8n-Lead-Sniper"
+                        }
+                    ]
+                },
+                "options": {}
+            },
+            "credentials": {
+                "httpHeaderAuth": {
+                    "id": "github_auth",
+                    "name": "YOUR GITHUB API KEY"
+                }
+            },
+            "name": "Fetch Stargazers",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4,
+            "position": [
+                200,
+                0
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "let memory = $getWorkflowStaticData('global');\nlet lastTimeChecked = memory.lastTimeChecked || '2000-01-01T00:00:00Z';\n\nlet freshStars = $input.all().filter(star => {\n  let starDate = new Date(star.json.starred_at);\n  let savedDate = new Date(lastTimeChecked);\n  return starDate > savedDate;\n});\n\nif (freshStars.length > 0) {\n  let newest = lastTimeChecked;\n  for (let i = 0; i < freshStars.length; i++) {\n    let currentStarTime = freshStars[i].json.starred_at;\n    if (new Date(currentStarTime) > new Date(newest)) {\n      newest = currentStarTime;\n    }\n  }\n  memory.lastTimeChecked = newest;\n}\n\nreturn freshStars;"
+            },
+            "name": "Remove Duplicates",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                400,
+                0
+            ]
+        },
+        {
+            "parameters": {
+                "url": "=https://api.github.com/users/{{$json.user.login}}",
+                "authentication": "genericCredentialType",
+                "genericAuthType": "httpHeaderAuth",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        {
+                            "name": "User-Agent",
+                            "value": "n8n-Lead-Sniper"
+                        }
+                    ]
+                },
+                "options": {}
+            },
+            "credentials": {
+                "httpHeaderAuth": {
+                    "id": "github_auth",
+                    "name": "YOUR GITHUB API KEY"
+                }
+            },
+            "name": "Get User Details (Parallel Fetch)",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4,
+            "position": [
+                600,
+                0
+            ]
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "options": {
+                        "caseSensitive": true,
+                        "leftValue": "",
+                        "typeValidation": "strict"
+                    },
+                    "conditions": [
+                        {
+                            "id": "e44d34e2-a0ce-4c12-8e14-e77a107ef4f2",
+                            "leftValue": "={{ $json.followers }}",
+                            "rightValue": 100,
+                            "operator": {
+                                "type": "number",
+                                "operation": "gt"
+                            }
+                        },
+                        {
+                            "id": "a9018e6c-7e23-4c92-a16f-70233e7d56e6",
+                            "leftValue": "={{ $json.public_repos }}",
+                            "rightValue": 50,
+                            "operator": {
+                                "type": "number",
+                                "operation": "gt"
+                            }
+                        }
+                    ],
+                    "combinator": "or"
+                }
+            },
+            "name": "Filter High-Value Lead",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 2,
+            "position": [
+                800,
+                0
+            ]
+        },
+        {
+            "parameters": {
+                "operation": "insert",
+                "schema": "public",
+                "table": "high_value_leads",
+                "columns": "username, company, followers, public_repos",
+                "options": {}
+            },
+            "name": "Database (Store Leads)",
+            "type": "n8n-nodes-base.postgres",
+            "typeVersion": 2,
+            "position": [
+                1000,
+                0
+            ]
+        },
+        {
+            "parameters": {
+                "model": "gpt-4",
+                "options": {},
+                "messages": {
+                    "messageValues": [
+                        {
+                            "message": "=Please write one sentence summarizing why we should reach out to this github user for a sales pitch based on their profile info:\nName: {{$json.name}}\nCompany: {{$json.company}}\nBio: {{$json.bio}}\nDon't return anything else, just the single sentence."
+                        }
+                    ]
+                }
+            },
+            "credentials": {
+                "openAiApi": {
+                    "id": "openai_api",
+                    "name": "YOUR OPENAI API KEY"
+                }
+            },
+            "name": "Generate Pitch",
+            "type": "@n8n/n8n-nodes-langchain.openAi",
+            "typeVersion": 1,
+            "position": [
+                1200,
+                0
+            ]
+        },
+        {
+            "parameters": {
+                "webhookUri": "YOUR_DISCORD_WEBHOOK_URL",
+                "text": "=🚀 **High-Value Lead Alert!** 🚀\n\n👤 **Name:** {{$node[\"Get User Details (Parallel Fetch)\"].json.name || $node[\"Get User Details (Parallel Fetch)\"].json.login}}\n🏢 **Company:** {{$node[\"Get User Details (Parallel Fetch)\"].json.company || \"N/A\"}}\n📝 **Bio:** {{$node[\"Get User Details (Parallel Fetch)\"].json.bio || \"N/A\"}}\n\n📈 **Stats:** {{$node[\"Get User Details (Parallel Fetch)\"].json.followers}} Followers | {{$node[\"Get User Details (Parallel Fetch)\"].json.public_repos}} Repos\n\n💡 **AI Pitch:**\n{{$json.message.content}}",
+                "options": {}
+            },
+            "name": "Notifier (Discord)",
+            "type": "n8n-nodes-base.discord",
+            "typeVersion": 2,
+            "position": [
+                1400,
+                0
+            ]
+        }
+    ],
+    "connections": {
+        "Schedule Trigger": {
+            "main": [
+                [
+                    {
+                        "node": "Fetch Stargazers",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Fetch Stargazers": {
+            "main": [
+                [
+                    {
+                        "node": "Remove Duplicates",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Remove Duplicates": {
+            "main": [
+                [
+                    {
+                        "node": "Get User Details (Parallel Fetch)",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Get User Details (Parallel Fetch)": {
+            "main": [
+                [
+                    {
+                        "node": "Filter High-Value Lead",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Filter High-Value Lead": {
+            "main": [
+                [
+                    {
+                        "node": "Database (Store Leads)",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Database (Store Leads)": {
+            "main": [
+                [
+                    {
+                        "node": "Generate Pitch",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Generate Pitch": {
+            "main": [
+                [
+                    {
+                        "node": "Notifier (Discord)",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    }
+}
